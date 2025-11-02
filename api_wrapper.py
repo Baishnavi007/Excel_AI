@@ -100,19 +100,25 @@ async def execute_natural_language_query(file_name: str, sheet_name: str, query_
 
     Use the following JSON structures as a guide:
 
-    Example for filtering:
+    Example for filtering (all columns):
     {{
       "operation": "filter",
       "condition": "Purchase_Amount > 5000"
     }}
-
+    
+    Example for filtering (specific columns):
+    {{
+      "operation": "filter",
+      "condition": "`Department` == 'Sales'",
+      "columns": ["FirstName", "LastName"]
+    }}
     Example for aggregation:
     {{
       "operation": "aggregations",
       "group_by": ["City"],
       "target": "Purchase_Amount",
       "agg_type": "sum",
-      "condition": "Purchase_Amount < 5000"
+      "condition": "`Purchase_Amount` < 5000"
     }}
 
     Example for sorting:
@@ -156,7 +162,15 @@ async def execute_natural_language_query(file_name: str, sheet_name: str, query_
       "on": "User_ID",
       "how": "inner"
     }}
-
+    Example for join (different key names):
+    {{
+      "operation": "join",
+      "left_sheet": "Customers",
+      "right_sheet": "Employees",
+      "left_on": "Related_Employee_ID",
+      "right_on": "Employee_ID",
+      "how": "inner"
+    }}
     Example for basic math:
     {{
       "operation": "basic_math",

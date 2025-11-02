@@ -112,7 +112,7 @@ class DataProcessor:
             print(f"Error in aggregation: {e}")
             return {"error": str(e)}
 
-    def apply_filter(self, sheet_name, query_string):
+    def apply_filter(self, sheet_name, query_string, columns=None):
         data = self.get_data_by_sheet(sheet_name)
         if data.empty:
             return data
@@ -122,6 +122,9 @@ class DataProcessor:
                 if col in temp_query:
                     temp_query = temp_query.replace(col, f"{col}")
             filtered_data = data.query(temp_query)
+
+            if columns and isinstance(columns, list) and all(col in filtered_data.columns for col in columns):
+                return filtered_data[columns]
             return filtered_data
         except Exception as e:
             print(f"Error in apply_filter: {e}")
@@ -139,13 +142,14 @@ class DataProcessor:
             print(f"Error in apply_sort: {e}")
             return data
 
-    def perform_join(self, left_sheet, right_sheet, on, how="inner", suffixes=("_left", "_right")):
+    def perform_join(self, left_sheet, right_sheet, left_on=None, right_on=None, on=None, how="inner", suffixes=("_left", "_right")):
         left_data = self.get_data_by_sheet(left_sheet)
         right_data = self.get_data_by_sheet(right_sheet)
         if left_data.empty or right_data.empty:
+            print(f"Cannot join. One or both sheets are empty: {left_sheet}, {right_sheet}")
             return pd.DataFrame()
         try:
-            joined_data = pd.merge(left_data, right_data, on=on, how=how, suffixes=suffixes)
+            joined_data = pd.merge(left_data, right_data, left_on=left_on, right_on=right_on, on=on, how=how, suffixes=suffixes)
             self.data_sheets["Joined_Result"] = joined_data
             self._save_workbook()
             return joined_data
@@ -202,7 +206,7 @@ class DataProcessor:
         try:
             operation_name = query.get("operation")
             if operation_name == "filter":
-                return self.apply_filter(sheet_name, query.get("condition"))
+                return self.apply_filter(sheet_name, query.get("condition"), query.get("columns"))
             elif operation_name == "aggregations":
                 return self.calculate_aggregations(sheet_name, query.get("group_by", []), query.get("target"),
                                                    query.get("agg_type", "sum"), query.get("condition"))
@@ -217,8 +221,8 @@ class DataProcessor:
                 return self.create_unpivot(sheet_name, query.get("id_vars"), query.get("value_vars"),
                                            query.get("var_name", "Variable"), query.get("value_name", "Value"))
             elif operation_name == "join":
-                return self.perform_join(query.get("left_sheet"), query.get("right_sheet"),
-                                         query.get("on"), query.get("how", "inner"))
+                return self.perform_join(query.get("left_sheet"), query.get("right_sheet"),left_on=query.get("left_on"),right_on=query.get("right_on"),
+                                         on=query.get("on"), how=query.get("how", "inner"))
             elif operation_name == "basic_math":
                 return self.perform_math(sheet_name, query.get("col1"), query.get("col2"),
                                          query.get("operation_type"), query.get("new_col_name"))
